@@ -4,6 +4,7 @@ emoji: "💬"
 type: "idea" # tech: 技術記事 / idea: アイデア
 topics: ["1on1", "キャリア", "マネジメント"]
 published: false
+publication_name: "dinii"
 ---
 
 ## はじめに
