@@ -16,15 +16,15 @@
   "dependencies": {
     "@mitata/counters": "0.0.8",
     "mitata": "1.0.34",
-    "zenn-cli": "0.5.15"
+    "zenn-cli": "0.5.17"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
+    "@biomejs/biome": "2.6.9",
     "@types/bun": "1.4.5",
-    "textlint": "16.1.1",
+    "textlint": "16.1.3",
     "textlint-rule-ja-space-around-code": "3.1.0",
     "textlint-rule-preset-ja-spacing": "3.1.0",
-    "textlint-rule-preset-ja-technical-writing": "12.0.2",
+    "textlint-rule-preset-ja-technical-writing": "12.1.0",
     "textlint-rule-spellcheck-tech-word": "5.0.0",
     "typescript": "^7.0.2"
   }
