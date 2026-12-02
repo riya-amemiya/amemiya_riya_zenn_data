@@ -3,7 +3,7 @@ title: "マネジメントされる側の仕事は「文句」を言うこと"
 emoji: "💬"
 type: "idea" # tech: 技術記事 / idea: アイデア
 topics: ["1on1", "キャリア", "マネジメント"]
-published: false
+published: true
 publication_name: "dinii"
 published_at: 2026-12-02 10:00
 ---
