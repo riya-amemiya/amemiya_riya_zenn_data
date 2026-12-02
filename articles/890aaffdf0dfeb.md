@@ -14,6 +14,10 @@ published_at: 2026-12-02 10:00
 修正や追加の提案は、コメントまたはGitHubの編集リクエストでお待ちしております。
 :::
 
+この記事はダイニー Advent Calendar 2026 2日目の記事です。
+
+https://qiita.com/advent-calendar/2026/dinii
+
 ダイニーで一番若いエンジニアのriya amemiya(21歳)です。
 2026年11月13日に、次のイベントでこの記事と同じタイトルのLTをしました。
 
