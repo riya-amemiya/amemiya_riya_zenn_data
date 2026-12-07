@@ -79,9 +79,9 @@ dprint設定も適用される：
 ---
 title: "記事タイトル"
 emoji: "📝"
-type: "tech"  # techまたはidea
-topics: ["javascript", "typescript"]  # タグ
-published: true  # または false
+type: "tech" # techまたはidea
+topics: ["javascript", "typescript"] # タグ
+published: true # または false
 ---
 ```
 
@@ -104,7 +104,7 @@ textlintルール：
 
 ## CI/CD
 
-`.github/workflows/run-textlint.yml`でPull Request時にtextlintが自動実行され、問題があればコメントで報告されます。
+`.github/workflows/ci.yml`でPull Requestとmainへのプッシュ時に、`bun run lint`、`bun run build`、`bun run test`、`bun run textlint ./articles`が実行されます。
 
 ## パッケージマネージャー
 
@@ -125,7 +125,7 @@ bun run <script-name>
 3. 記事を編集
 4. Pull Requestを作成
 
-Pull Request時にtextlintが自動実行され、日本語の文章品質がチェックされます。
+Pull Request時にCIでlint、ビルド、テスト、textlintが実行され、日本語の文章品質もチェックされます。
 
 <h1 align=center>mitata</h1>
 <div align=center>benchmark tooling that loves you ❤️</div>
@@ -164,21 +164,21 @@ try mitata in browser with ai assistant at [https://bolt.new/~/mitata](https://b
 <td>
 
 ```js
-import { run, bench, boxplot, summary } from 'mitata';
+import { run, bench, boxplot, summary } from "mitata";
 
 function fibonacci(n) {
   if (n <= 1) return n;
   return fibonacci(n - 1) + fibonacci(n - 2);
 }
 
-bench('fibonacci(40)', () => fibonacci(40));
+bench("fibonacci(40)", () => fibonacci(40));
 
 boxplot(() => {
   summary(() => {
-    bench('Array.from($size)', function* (state) {
-      const size = state.get('size');
+    bench("Array.from($size)", function* (state) {
+      const size = state.get("size");
       yield () => Array.from({ length: size });
-    }).range('size', 1, 1024);
+    }).range("size", 1, 1024);
   });
 });
 
@@ -234,14 +234,16 @@ By default, on runtimes with exposed manual gc (like bun or node with `--expose-
 This behavior can be customized using `gc(mode)` method on benchmarks:
 
 ```js
-bench('lots of allocations', () => {
-  Array.from({ length: 1024 }, () => Array.from({ length: 1024 }, () => new Array(1024)));
+bench("lots of allocations", () => {
+  Array.from({ length: 1024 }, () =>
+    Array.from({ length: 1024 }, () => new Array(1024)),
+  );
 })
   // mode: false | 'once' (default) | 'inner'
 
   // once mode runs gc after warmup
   // inner mode runs gc after warmup and before each (batch-)iteration
-  .gc('inner');
+  .gc("inner");
 ```
 
 ### gc impact and memory usage
@@ -277,11 +279,11 @@ graaljs --js.timer-resolution=1 bench.mjs
 ```js
 // bench.mjs
 
-import { print } from './src/lib.mjs';
-import { run, bench } from './src/main.mjs'; // git clone
-import { run, bench } from './node_modules/mitata/src/main.mjs'; // npm install
+import { print } from "./src/lib.mjs";
+import { run, bench } from "./src/main.mjs"; // git clone
+import { run, bench } from "./node_modules/mitata/src/main.mjs"; // npm install
 
-print('hello world'); // works on every engine
+print("hello world"); // works on every engine
 ```
 
 ## adding arguments and parameters to your benchmarks has never been so easy
@@ -289,27 +291,27 @@ print('hello world'); // works on every engine
 With other benchmarking libraries, often it's quite hard to easily make benchmarks that go over a range or run the same function with different arguments without writing spaghetti code, but now with mitata converting your benchmark to use arguments is just a function call away.
 
 ```js
-import { bench } from 'mitata';
+import { bench } from "mitata";
 
 bench(function* look_mom_no_spaghetti(state) {
-  const len = state.get('len');
-  const len2 = state.get('len2');
+  const len = state.get("len");
+  const len2 = state.get("len2");
   yield () => new Array(len * len2);
 })
 
-.args('len', [1, 2, 3])
-.range('len', 1, 1024) // 1, 8, 64, 512...
-.dense_range('len', 1, 100) // 1, 2, 3 ... 99, 100
-.args({ len: [1, 2, 3], len2: ['4', '5', '6'] }) // every possible combination
+  .args("len", [1, 2, 3])
+  .range("len", 1, 1024) // 1, 8, 64, 512...
+  .dense_range("len", 1, 100) // 1, 2, 3 ... 99, 100
+  .args({ len: [1, 2, 3], len2: ["4", "5", "6"] }); // every possible combination
 ```
 
 ### computed parameters
 
-For cases where you need unique copy of value for each iteration, mitata supports creating computed parameters that do not count towards benchmark results *(note: there is no guarantee of recompute time, order, or call count)*:
+For cases where you need unique copy of value for each iteration, mitata supports creating computed parameters that do not count towards benchmark results _(note: there is no guarantee of recompute time, order, or call count)_:
 
 ```js
-bench('deleting $keys from object', function* (state) {
-  const keys = state.get('keys');
+bench("deleting $keys from object", function* (state) {
+  const keys = state.get("keys");
 
   const obj = {};
   for (let i = 0; i < keys; i++) obj[i] = i;
@@ -323,7 +325,7 @@ bench('deleting $keys from object', function* (state) {
       for (let i = 0; i < keys; i++) delete p0[i];
     },
   };
-}).args('keys', [1, 10, 100]);
+}).args("keys", [1, 10, 100]);
 ```
 
 ### concurrency
@@ -337,12 +339,12 @@ bench('deleting $keys from object', function* (state) {
 (note: concurrent benchmarks may have higher variance due to scheduling, contention, event loop and async overhead)
 
 ```js
-bench('sleepAsync(1000) x $concurrency', function* () {
+bench("sleepAsync(1000) x $concurrency", function* () {
   // concurrency inherited from arguments
   yield async () => await sleepAsync(1000);
-}).args('concurrency', [1, 5, 10]);
+}).args("concurrency", [1, 5, 10]);
 
-bench('sleepAsync(1000) x 5', function* () {
+bench("sleepAsync(1000) x 5", function* () {
   yield {
     // concurrency is set manually
     concurrency: 5,
@@ -484,35 +486,38 @@ int main() {
 ```
 
 ```js
-import { B, measure } from 'mitata';
+import { B, measure } from "mitata";
 
 // lowest level for power users
-const stats = await measure(function* (state) {
-  const size = state.get('x');
+const stats = await measure(
+  function* (state) {
+    const size = state.get("x");
 
-  yield {
-    [0]() {
-      return size;
-    },
+    yield {
+      [0]() {
+        return size;
+      },
 
-    bench(size) {
-      return new Array(size);
-    },
-  };
-}, {
-  args: { x: 1 },
-  batch_samples: 5 * 1024,
-  min_cpu_time: 1000 * 1e6,
-});
+      bench(size) {
+        return new Array(size);
+      },
+    };
+  },
+  {
+    args: { x: 1 },
+    batch_samples: 5 * 1024,
+    min_cpu_time: 1000 * 1e6,
+  },
+);
 
 // explore how magic happens
-console.log(stats.debug) // -> jit optimized source code of benchmark
+console.log(stats.debug); // -> jit optimized source code of benchmark
 
 // higher level api that includes mitata's argument and range features
-const b = new B('new Array($x)', function* (state) {
-  const size = state.get('x');
+const b = new B("new Array($x)", function* (state) {
+  const size = state.get("x");
   yield () => new Array(size);
-}).args('x', [1, 5, 10]);
+}).args("x", [1, 5, 10]);
 
 const trial = await b.run();
 ```
@@ -631,7 +636,7 @@ Creating accurate and meaningful benchmarks requires careful attention to how mo
 JIT can detect and eliminate code that has no observable effects. To ensure your benchmark code executes as intended, you must create observable side effects.
 
 ```js
-import { do_not_optimize } from 'mitata';
+import { do_not_optimize } from "mitata";
 
 bench(function* () {
   // ❌ Bad: jit can see that function has zero side-effects
@@ -659,7 +664,7 @@ bench(() => {
 // ✅ Good: gc before each (batch-)iteration
 bench(() => {
   const bigArray = new Array(1000000);
-}).gc('inner'); // run gc before each iteration
+}).gc("inner"); // run gc before each iteration
 ```
 
 ### loop invariant code motion optimization
@@ -668,17 +673,17 @@ JavaScript engines can optimize away repeated computations by hoisting them out 
 
 ```js
 bench(function* (ctx) {
-  const str = 'abc';
+  const str = "abc";
 
   // ❌ Bad: JIT sees that both str and 'c' search value are constants/comptime-known
-  yield () => str.includes('c');
+  yield () => str.includes("c");
   // will get optimized to:
   /*
     yield () => true;
   */
 
   // ❌ Bad: JIT sees that computation doesn't depend on anything inside loop
-  const substr = ctx.get('substr');
+  const substr = ctx.get("substr");
   yield () => str.includes(substr);
   // will get optimized to:
   /*
@@ -700,7 +705,7 @@ bench(function* (ctx) {
       return do_not_optimize(str.includes(substr));
     },
   };
-}).args('substr', ['c']);
+}).args("substr", ["c"]);
 ```
 
 ## License
