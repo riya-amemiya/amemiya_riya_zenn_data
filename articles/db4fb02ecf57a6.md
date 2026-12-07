@@ -1,4 +1,5 @@
 ---
+
 title: "AI Programmerで遊んでみた"
 emoji: "🔖"
 type: "tech" # tech: 技術記事 / idea: アイデア
@@ -34,7 +35,7 @@ https://aiprogrammer.hashlab.jp/
 function average(arr) {
   var sum = 0;
 
-  for(var i = 0; i < arr.length; i++) {
+  for (var i = 0; i < arr.length; i++) {
     sum += arr[i];
   }
 
@@ -48,7 +49,7 @@ varはゴミゴミのゴミなのでES6と付け加えてみます。
 ```js
 //ES6以上で配列の平均値を求める関数
 
-const average = arr => arr.reduce((a, b) => a + b, 0) / arr.length;
+const average = (arr) => arr.reduce((a, b) => a + b, 0) / arr.length;
 ```
 
 いい感じに出力できました。

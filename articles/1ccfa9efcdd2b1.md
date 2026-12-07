@@ -1,4 +1,5 @@
 ---
+
 title: '校内システムを作った話'
 emoji: '✨'
 type: 'tech' # tech: 技術記事 / idea: アイデア
@@ -68,31 +69,31 @@ Cloud Firestoreからデータを取得してフロントで計算していま�
 `recoil-persist` を使って永続化しています。
 
 ```typescript
-import { atom } from 'recoil';
-import { recoilPersist } from 'recoil-persist';
+import { atom } from "recoil";
+import { recoilPersist } from "recoil-persist";
 
 const { persistAtom } = recoilPersist();
 export const userState = atom<{
-    id: string;
-    uid: string;
-    displayName: string;
-    email: string;
-    admin: boolean;
-    login: boolean;
-    activeTime: string;
+  id: string;
+  uid: string;
+  displayName: string;
+  email: string;
+  admin: boolean;
+  login: boolean;
+  activeTime: string;
 }>({
-    key: 'user',
-    default: {
-        id: '',
-        uid: '',
-        displayName: '',
-        email: '',
-        admin: false,
-        login: false,
-        activeTime: '',
-    },
-    effects_UNSTABLE: [persistAtom],
-    dangerouslyAllowMutability: true,
+  key: "user",
+  default: {
+    id: "",
+    uid: "",
+    displayName: "",
+    email: "",
+    admin: false,
+    login: false,
+    activeTime: "",
+  },
+  effects_UNSTABLE: [persistAtom],
+  dangerouslyAllowMutability: true,
 });
 ```
 
@@ -109,211 +110,191 @@ tokenをurlに付与しています。
 :::details LoginComponent
 
 ```tsx
-import Button from '@mui/material/Button';
+import Button from "@mui/material/Button";
 import {
-    deleteUser,
-    GoogleAuthProvider,
-    signInWithPopup,
-    signOut,
-} from 'firebase/auth';
-import {
-    doc,
-    getDoc,
-    getFirestore,
-    setDoc,
-} from 'firebase/firestore';
-import { NextRouter, useRouter } from 'next/router';
-import { useAuthState } from 'react-firebase-hooks/auth';
-import { SetterOrUpdater, useSetRecoilState } from 'recoil';
-import { takingClassState } from '../atoms/takingClassState';
-import { userState } from '../atoms/userState';
-import { auth } from '../modules/FirebaseApp';
+  deleteUser,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signOut,
+} from "firebase/auth";
+import { doc, getDoc, getFirestore, setDoc } from "firebase/firestore";
+import { NextRouter, useRouter } from "next/router";
+import { useAuthState } from "react-firebase-hooks/auth";
+import { SetterOrUpdater, useSetRecoilState } from "recoil";
+import { takingClassState } from "../atoms/takingClassState";
+import { userState } from "../atoms/userState";
+import { auth } from "../modules/FirebaseApp";
 const Login = ({
-    buttonCss,
-    provider,
-    setUserAtom,
-    logOut,
-    router,
+  buttonCss,
+  provider,
+  setUserAtom,
+  logOut,
+  router,
 }: {
-    buttonCss?: string;
-    provider: GoogleAuthProvider;
-    setUserAtom: SetterOrUpdater<{
-        id: string;
-        uid: string;
-        displayName: string;
-        email: string;
-        admin: boolean;
-        login: boolean;
-        activeTime: string;
-    }>;
-    logOut: (delet: boolean) => Promise<void>;
-    router: NextRouter;
+  buttonCss?: string;
+  provider: GoogleAuthProvider;
+  setUserAtom: SetterOrUpdater<{
+    id: string;
+    uid: string;
+    displayName: string;
+    email: string;
+    admin: boolean;
+    login: boolean;
+    activeTime: string;
+  }>;
+  logOut: (delet: boolean) => Promise<void>;
+  router: NextRouter;
 }) => {
-    // ハッシュ化関数
-    const cryptoText = async (text: string) => {
-        const msgUint8 = new TextEncoder().encode(text);
-        const hashBuffer = await crypto.subtle.digest(
-            'SHA-256',
-            msgUint8,
-        );
-        const hashArray = Array.from(new Uint8Array(hashBuffer));
-        const hashHex = hashArray
-            .map((b) => b.toString(16).padStart(2, '0'))
-            .join('');
-        return hashHex;
-    };
+  // ハッシュ化関数
+  const cryptoText = async (text: string) => {
+    const msgUint8 = new TextEncoder().encode(text);
+    const hashBuffer = await crypto.subtle.digest("SHA-256", msgUint8);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    const hashHex = hashArray
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+    return hashHex;
+  };
 
-    return (
-        <Button
-            className={buttonCss}
-            variant="outlined"
-            onClick={() => {
-                // ログイン
-                signInWithPopup(auth, provider).then(
-                    async (result) => {
-                        // ユーザー情報を取得
-                        const user = result.user;
-                        /**
-                         * 生徒アカウントはXXYYY Nameという形式になっている
-                         * (XXは入学年度、YYYは番号)
-                         */
-                        const idAndName = user.displayName?.match(
-                            /([0-9]+)([^0-9]+)/,
-                        );
+  return (
+    <Button
+      className={buttonCss}
+      variant="outlined"
+      onClick={() => {
+        // ログイン
+        signInWithPopup(auth, provider).then(async (result) => {
+          // ユーザー情報を取得
+          const user = result.user;
+          /**
+           * 生徒アカウントはXXYYY Nameという形式になっている
+           * (XXは入学年度、YYYは番号)
+           */
+          const idAndName = user.displayName?.match(/([0-9]+)([^0-9]+)/);
 
-                        const db = getFirestore();
-                        const dbRef = doc(db, `users`, user.uid);
-                        const querySnapshot = await getDoc(dbRef);
-                        // ユーザー情報がデータベースにあるか確認
-                        if (querySnapshot.exists()) {
-                            // データベースにある場合はデータベースの情報を取得
-                            const data = querySnapshot.data();
-                            setUserAtom({
-                                displayName: data.userName,
-                                email: data.email,
-                                id: data.userId,
-                                uid: user?.uid,
-                                admin: data.admin,
-                                login: true,
-                                activeTime: data?.activeTime || '0',
-                            });
-                        } else if (idAndName) {
-                            // データベースにない場合はユーザー情報をデータベースに登録
-                            setUserAtom({
-                                displayName: idAndName[2],
-                                email: user?.email || '',
-                                id: idAndName[1],
-                                uid: user?.uid,
-                                admin: false,
-                                login: true,
-                                activeTime: '0',
-                            });
-                            await setDoc(dbRef, {
-                                userName: idAndName[2],
-                                email: user?.email || '',
-                                userId: idAndName[1],
-                                admin: false,
-                                activeTime: '0',
-                                takingClass: '',
-                                year: `${idAndName[1][0]}${idAndName[1][1]}`,
-                                uid: user?.uid || '',
-                            });
-                        } else if (
-                            /^.*?@(std\.)?hoge\.ac\.jp/.test(
-                                user?.email || '',
-                            )
-                        ) {
-                            // どの条件にも当てはまらないが校内の人なので仮登録
-                            setUserAtom({
-                                displayName: user?.displayName || '',
-                                email: user?.email || '',
-                                id: '0',
-                                uid: user?.uid,
-                                admin: false,
-                                login: true,
-                                activeTime: '0',
-                            });
-                        } else {
-                            // 外部の人なのでログインを拒否
-                            alert(
-                                '学校のアカウントでログインしてください',
-                            );
-                            logOut(true).then(() => {
-                                router.replace(`/`);
-                                router.reload();
-                            });
-                        }
-                        cryptoText(user.uid).then((uid) => {
-                            router.replace(`/?token=${uid}`);
-                        });
-                    },
-                );
-            }}>
-            ログイン
-        </Button>
-    );
+          const db = getFirestore();
+          const dbRef = doc(db, `users`, user.uid);
+          const querySnapshot = await getDoc(dbRef);
+          // ユーザー情報がデータベースにあるか確認
+          if (querySnapshot.exists()) {
+            // データベースにある場合はデータベースの情報を取得
+            const data = querySnapshot.data();
+            setUserAtom({
+              displayName: data.userName,
+              email: data.email,
+              id: data.userId,
+              uid: user?.uid,
+              admin: data.admin,
+              login: true,
+              activeTime: data?.activeTime || "0",
+            });
+          } else if (idAndName) {
+            // データベースにない場合はユーザー情報をデータベースに登録
+            setUserAtom({
+              displayName: idAndName[2],
+              email: user?.email || "",
+              id: idAndName[1],
+              uid: user?.uid,
+              admin: false,
+              login: true,
+              activeTime: "0",
+            });
+            await setDoc(dbRef, {
+              userName: idAndName[2],
+              email: user?.email || "",
+              userId: idAndName[1],
+              admin: false,
+              activeTime: "0",
+              takingClass: "",
+              year: `${idAndName[1][0]}${idAndName[1][1]}`,
+              uid: user?.uid || "",
+            });
+          } else if (/^.*?@(std\.)?hoge\.ac\.jp/.test(user?.email || "")) {
+            // どの条件にも当てはまらないが校内の人なので仮登録
+            setUserAtom({
+              displayName: user?.displayName || "",
+              email: user?.email || "",
+              id: "0",
+              uid: user?.uid,
+              admin: false,
+              login: true,
+              activeTime: "0",
+            });
+          } else {
+            // 外部の人なのでログインを拒否
+            alert("学校のアカウントでログインしてください");
+            logOut(true).then(() => {
+              router.replace(`/`);
+              router.reload();
+            });
+          }
+          cryptoText(user.uid).then((uid) => {
+            router.replace(`/?token=${uid}`);
+          });
+        });
+      }}
+    >
+      ログイン
+    </Button>
+  );
 };
-export const LoginComponent = ({
-    buttonCss,
-}: {
-    buttonCss?: string;
-}) => {
-    const provider = new GoogleAuthProvider();
-    // ログイン状態を取得
-    const [user, loading, _error] = useAuthState(auth);
-    const userUid = user?.uid || '';
-    const setUserAtom = useSetRecoilState(userState);
-    const setTakingClass = useSetRecoilState(takingClassState);
-    const router = useRouter();
-    const logOut = async (delet: boolean) => {
-        if (delet && auth.currentUser) {
-            deleteUser(auth.currentUser);
-        }
-        signOut(auth);
-        setUserAtom({
-            displayName: '',
-            email: '',
-            id: '',
-            admin: false,
-            uid: '',
-            login: false,
-            activeTime: '0',
-        });
-        setTakingClass({
-            value: [],
-            indexs: [],
-            count: 0,
-        });
-    };
+export const LoginComponent = ({ buttonCss }: { buttonCss?: string }) => {
+  const provider = new GoogleAuthProvider();
+  // ログイン状態を取得
+  const [user, loading, _error] = useAuthState(auth);
+  const userUid = user?.uid || "";
+  const setUserAtom = useSetRecoilState(userState);
+  const setTakingClass = useSetRecoilState(takingClassState);
+  const router = useRouter();
+  const logOut = async (delet: boolean) => {
+    if (delet && auth.currentUser) {
+      deleteUser(auth.currentUser);
+    }
+    signOut(auth);
+    setUserAtom({
+      displayName: "",
+      email: "",
+      id: "",
+      admin: false,
+      uid: "",
+      login: false,
+      activeTime: "0",
+    });
+    setTakingClass({
+      value: [],
+      indexs: [],
+      count: 0,
+    });
+  };
 
-    if (loading) {
-        return <div>Loading...</div>;
-    }
-    if (!user) {
-        return (
-            <Login
-                buttonCss={buttonCss}
-                provider={provider}
-                setUserAtom={setUserAtom}
-                logOut={logOut}
-                router={router}
-            />
-        );
-    }
+  if (loading) {
+    return <div>Loading...</div>;
+  }
+  if (!user) {
     return (
-        <>
-            <Button
-                className={buttonCss}
-                variant="outlined"
-                onClick={() => {
-                    logOut(false).then(() => {
-                        router.replace(`/`);
-                    });
-                }}>
-                ログアウト
-            </Button>
-        </>
+      <Login
+        buttonCss={buttonCss}
+        provider={provider}
+        setUserAtom={setUserAtom}
+        logOut={logOut}
+        router={router}
+      />
     );
+  }
+  return (
+    <>
+      <Button
+        className={buttonCss}
+        variant="outlined"
+        onClick={() => {
+          logOut(false).then(() => {
+            router.replace(`/`);
+          });
+        }}
+      >
+        ログアウト
+      </Button>
+    </>
+  );
 };
 ```
 
@@ -328,93 +309,89 @@ export const LoginComponent = ({
 // value:科目名:単位数
 // label:ユーザーに表示される科目名
 const japanese = [
-    {
-        value: '国語総合:4',
-        label: '国語総合',
-    },
-    {
-        value: '国語表現:3',
-        label: '国語表現',
-    },
-    {
-        value: '現代文A:2',
-        label: '現代文A',
-    },
-    {
-        value: '古典A:2',
-        label: '古典A',
-    },
+  {
+    value: "国語総合:4",
+    label: "国語総合",
+  },
+  {
+    value: "国語表現:3",
+    label: "国語表現",
+  },
+  {
+    value: "現代文A:2",
+    label: "現代文A",
+  },
+  {
+    value: "古典A:2",
+    label: "古典A",
+  },
 ];
 const english = [
-    {
-        value: 'コミュニケーション英語1:3',
-        label: 'コミュニケーション英語1',
-    },
-    {
-        value: 'コミュニケーション英語2:4',
-        label: 'コミュニケーション英語2',
-    },
-    {
-        value: '英語表現1:2',
-        label: '英語表現1',
-    },
-    {
-        value: '英語表現2:4',
-        label: '英語表現2',
-    },
+  {
+    value: "コミュニケーション英語1:3",
+    label: "コミュニケーション英語1",
+  },
+  {
+    value: "コミュニケーション英語2:4",
+    label: "コミュニケーション英語2",
+  },
+  {
+    value: "英語表現1:2",
+    label: "英語表現1",
+  },
+  {
+    value: "英語表現2:4",
+    label: "英語表現2",
+  },
 ];
-export const subjects = [...japanese, ...english].map(
-    (item, index) => {
-        return { ...item, index };
-    },
-);
+export const subjects = [...japanese, ...english].map((item, index) => {
+  return { ...item, index };
+});
 ```
 
 :::details SlectComponent
 
 ```tsx
-import Select from 'react-select';
-import { useRecoilState } from 'recoil';
-import { takingClassState } from '../../atoms/takingClassState';
+import Select from "react-select";
+import { useRecoilState } from "recoil";
+import { takingClassState } from "../../atoms/takingClassState";
 
 const SlectComponent = ({
-    subjects,
+  subjects,
 }: {
-    subjects: {
-        value: string;
-        label: string;
-        index: number;
-    }[];
+  subjects: {
+    value: string;
+    label: string;
+    index: number;
+  }[];
 }) => {
-    const [takingClass, setTakingClass] = useRecoilState(
-        takingClassState,
-    );
-    return (
-        <Select
-            className="text-black"
-            // データをロード
-            defaultValue={takingClass.indexs.map((n) => subjects[n])}
-            onChange={(e) => {
-                // 科目は内部で、科目名:単位数、という形式で管理している
-                const value = e.map((v) => v.value.split(':'));
-                const indexs = e.map((v) => v.index);
-                // 単位数の合計を計算
-                let count = 0;
-                value.forEach((v) => {
-                    count += Number(v[1]);
-                });
-                setTakingClass({
-                    value,
-                    indexs,
-                    count,
-                });
-            }}
-            options={subjects}
-            isClearable={true}
-            isSearchable={true}
-            isMulti={true}
-        />
-    );
+  const [takingClass, setTakingClass] = useRecoilState(takingClassState);
+  return (
+    <Select
+      className="text-black"
+      // データをロード
+      defaultValue={takingClass.indexs.map((n) => subjects[n])}
+      onChange={(e) => {
+        // 科目は内部で、科目名:単位数、という形式で管理している
+        const value = e.map((v) => v.value.split(":"));
+        const indexs = e.map((v) => v.index);
+        // 単位数の合計を計算
+        let count = 0;
+        value.forEach((v) => {
+          count += Number(v[1]);
+        });
+        setTakingClass({
+          value,
+          indexs,
+          count,
+        });
+      }}
+      options={subjects}
+      isClearable={true}
+      isSearchable={true}
+      isMulti={true}
+    />
+  );
 };
 export default SlectComponent;
 ```
@@ -427,45 +404,45 @@ export default SlectComponent;
 利用する際はfilterで検索します。
 
 ```typescript
-import { useRecoilState } from 'recoil';
-import { cacheState } from '../../atoms/cacheState';
-import { userState } from '../atoms/userState';
+import { useRecoilState } from "recoil";
+import { cacheState } from "../../atoms/cacheState";
+import { userState } from "../atoms/userState";
 
 const [cache, setCache] = useRecoilState(cacheState);
 const user = useRecoilValue(userState);
 
 // キャッシュ取得
 const getCache = cache.filter((n) => {
-    return n.id === user.uid;
+  return n.id === user.uid;
 });
 
 // キャッシュに保存
 setCache([
-    ...cache,
-    {
-        id: user.uid,
-        data: user,
-    },
+  ...cache,
+  {
+    id: user.uid,
+    data: user,
+  },
 ]);
 ```
 
 :::details cacheState
 
 ```typescript
-import { atom } from 'recoil';
-import { recoilPersist } from 'recoil-persist';
+import { atom } from "recoil";
+import { recoilPersist } from "recoil-persist";
 
 const { persistAtom } = recoilPersist();
 export const cacheState = atom<
-    {
-        id: string;
-        data: any;
-    }[]
+  {
+    id: string;
+    data: any;
+  }[]
 >({
-    key: 'cache',
-    default: [],
-    effects_UNSTABLE: [persistAtom],
-    dangerouslyAllowMutability: true,
+  key: "cache",
+  default: [],
+  effects_UNSTABLE: [persistAtom],
+  dangerouslyAllowMutability: true,
 });
 ```
 
@@ -480,196 +457,173 @@ takingClassStateには `0,1,2` のような数字の羅列が文字列で格納�
 :::details DataSaveAndLoad
 
 ```tsx
-import { Button } from '@mui/material';
+import { Button } from "@mui/material";
 import {
-    doc,
-    getDoc,
-    getFirestore,
-    setDoc,
-    updateDoc,
-} from 'firebase/firestore';
-import { SetterOrUpdater, useRecoilState } from 'recoil';
-import { cacheState } from '../../atoms/cacheState';
-import loadTakingClass from '../../lib/loadTakingClass';
+  doc,
+  getDoc,
+  getFirestore,
+  setDoc,
+  updateDoc,
+} from "firebase/firestore";
+import { SetterOrUpdater, useRecoilState } from "recoil";
+import { cacheState } from "../../atoms/cacheState";
+import loadTakingClass from "../../lib/loadTakingClass";
 
 const NotAdminComponent = ({
-    user,
-    takingClass,
-    setTakingClass,
+  user,
+  takingClass,
+  setTakingClass,
 }: {
-    user: {
-        id: string;
-        uid: string;
-        displayName: string;
-        email: string;
-        admin: boolean;
-        login: boolean;
-    };
-    takingClass: {
-        value: string[][];
-        indexs: number[];
-        count: number;
-    };
-    setTakingClass: SetterOrUpdater<{
-        value: string[][];
-        indexs: number[];
-        count: number;
-    }>;
+  user: {
+    id: string;
+    uid: string;
+    displayName: string;
+    email: string;
+    admin: boolean;
+    login: boolean;
+  };
+  takingClass: {
+    value: string[][];
+    indexs: number[];
+    count: number;
+  };
+  setTakingClass: SetterOrUpdater<{
+    value: string[][];
+    indexs: number[];
+    count: number;
+  }>;
 }) => {
-    // Firebaseの無料枠の上限に引っかからないように、キャッシュを使う
-    const [cache, setCache] = useRecoilState(cacheState);
-    return (
-        <>
-            <div className="flex">
-                <div className="w-32">
-                    <Button
-                        className="w-full"
-                        variant="outlined"
-                        onClick={async () => {
-                            const getCache = cache.filter((n) => {
-                                return n.id === user.uid;
-                            });
-                            const takingClassData =
-                                takingClass.indexs.length > 0
-                                    ? takingClass.indexs.join(',')
-                                    : '';
+  // Firebaseの無料枠の上限に引っかからないように、キャッシュを使う
+  const [cache, setCache] = useRecoilState(cacheState);
+  return (
+    <>
+      <div className="flex">
+        <div className="w-32">
+          <Button
+            className="w-full"
+            variant="outlined"
+            onClick={async () => {
+              const getCache = cache.filter((n) => {
+                return n.id === user.uid;
+              });
+              const takingClassData =
+                takingClass.indexs.length > 0
+                  ? takingClass.indexs.join(",")
+                  : "";
 
-                            if (!user.admin) {
-                                // キャッシュがないか、キャッシュが古い場合は、データベースからデータを取得
-                                if (
-                                    getCache.length === 0 ||
-                                    getCache[0].data.takingClass !==
-                                        takingClassData
-                                ) {
-                                    const db = getFirestore();
-                                    const dbRef = doc(
-                                        db,
-                                        `users`,
-                                        user.uid,
-                                    );
-                                    const querySnapshot = await getDoc(
-                                        dbRef,
-                                    );
-                                    if (querySnapshot.exists()) {
-                                        await updateDoc(dbRef, {
-                                            takingClass: takingClassData,
-                                        });
-                                    } else {
-                                        // データベースにデータがない場合は、データを作成
-                                        await setDoc(
-                                            dbRef,
-                                            {
-                                                userName:
-                                                    user?.displayName ||
-                                                    '',
-                                                userId:
-                                                    user?.id || '',
-                                                email:
-                                                    user?.email || '',
-                                                takingClass: takingClassData,
-                                                admin:
-                                                    user?.admin ||
-                                                    false,
-                                                year: `${user?.id[0]}${user?.id[1]}`,
-                                                uid: user?.uid || '',
-                                                activeTime: 0,
-                                            },
-                                            { merge: true },
-                                        );
-                                    }
-                                    const getCache = [
-                                        cache.filter((n) => {
-                                            return n.id === user.uid;
-                                        }),
-                                        cache.filter((n) => {
-                                            return n.id !== user.uid;
-                                        }),
-                                    ];
-                                    // キャッシュを更新
-                                    if (getCache[0].length !== 0) {
-                                        getCache[0][0].data.takingClass = takingClassData;
-                                        setCache([
-                                            ...getCache[0],
-                                            ...getCache[1],
-                                        ]);
-                                    } else {
-                                        // キャッシュがない場合は、キャッシュを作成
-                                        setCache([
-                                            ...cache,
-                                            {
-                                                id: user.uid,
-                                                data: {
-                                                    ...user,
-                                                    takingClass: takingClassData,
-                                                },
-                                            },
-                                        ]);
-                                    }
-                                }
-                            }
-                        }}>
-                        保存
-                    </Button>
-                </div>
-                <div className="w-32">
-                    <Button
-                        className="w-full"
-                        variant="outlined"
-                        onClick={async () => {
-                            if (!user.admin) {
-                                // キャッシュを取得
-                                const getCache = cache.filter((n) => {
-                                    return n.id === user.uid;
-                                });
-                                if (getCache.length !== 0) {
-                                    // キャッシュがある場合は、キャッシュからデータを取得
-                                    if (
-                                        getCache[0].data?.takingClass
-                                    ) {
-                                        loadTakingClass({
-                                            setTakingClass,
-                                            takingClass:
-                                                getCache[0].data
-                                                    .takingClass,
-                                        });
-                                    }
-                                } else {
-                                    // キャッシュがない場合は、データベースからデータを取得
-                                    const data = await getDoc(
-                                        doc(
-                                            getFirestore(),
-                                            'users',
-                                            user.uid,
-                                        ),
-                                    );
-                                    if (data.exists()) {
-                                        const user = data.data();
-                                        if (user.takingClass) {
-                                            // キャッシュを作成
-                                            setCache([
-                                                ...cache,
-                                                {
-                                                    id: user.uid,
-                                                    data: user,
-                                                },
-                                            ]);
-                                            // データを取得
-                                            loadTakingClass({
-                                                setTakingClass,
-                                                takingClass:
-                                                    user.takingClass,
-                                            });
-                                        }
-                                    }
-                                }
-                            }
-                        }}>
-                        読み込み
-                    </Button>
-                </div>
-            </div>
-        </>
-    );
+              if (!user.admin) {
+                // キャッシュがないか、キャッシュが古い場合は、データベースからデータを取得
+                if (
+                  getCache.length === 0 ||
+                  getCache[0].data.takingClass !== takingClassData
+                ) {
+                  const db = getFirestore();
+                  const dbRef = doc(db, `users`, user.uid);
+                  const querySnapshot = await getDoc(dbRef);
+                  if (querySnapshot.exists()) {
+                    await updateDoc(dbRef, {
+                      takingClass: takingClassData,
+                    });
+                  } else {
+                    // データベースにデータがない場合は、データを作成
+                    await setDoc(
+                      dbRef,
+                      {
+                        userName: user?.displayName || "",
+                        userId: user?.id || "",
+                        email: user?.email || "",
+                        takingClass: takingClassData,
+                        admin: user?.admin || false,
+                        year: `${user?.id[0]}${user?.id[1]}`,
+                        uid: user?.uid || "",
+                        activeTime: 0,
+                      },
+                      { merge: true },
+                    );
+                  }
+                  const getCache = [
+                    cache.filter((n) => {
+                      return n.id === user.uid;
+                    }),
+                    cache.filter((n) => {
+                      return n.id !== user.uid;
+                    }),
+                  ];
+                  // キャッシュを更新
+                  if (getCache[0].length !== 0) {
+                    getCache[0][0].data.takingClass = takingClassData;
+                    setCache([...getCache[0], ...getCache[1]]);
+                  } else {
+                    // キャッシュがない場合は、キャッシュを作成
+                    setCache([
+                      ...cache,
+                      {
+                        id: user.uid,
+                        data: {
+                          ...user,
+                          takingClass: takingClassData,
+                        },
+                      },
+                    ]);
+                  }
+                }
+              }
+            }}
+          >
+            保存
+          </Button>
+        </div>
+        <div className="w-32">
+          <Button
+            className="w-full"
+            variant="outlined"
+            onClick={async () => {
+              if (!user.admin) {
+                // キャッシュを取得
+                const getCache = cache.filter((n) => {
+                  return n.id === user.uid;
+                });
+                if (getCache.length !== 0) {
+                  // キャッシュがある場合は、キャッシュからデータを取得
+                  if (getCache[0].data?.takingClass) {
+                    loadTakingClass({
+                      setTakingClass,
+                      takingClass: getCache[0].data.takingClass,
+                    });
+                  }
+                } else {
+                  // キャッシュがない場合は、データベースからデータを取得
+                  const data = await getDoc(
+                    doc(getFirestore(), "users", user.uid),
+                  );
+                  if (data.exists()) {
+                    const user = data.data();
+                    if (user.takingClass) {
+                      // キャッシュを作成
+                      setCache([
+                        ...cache,
+                        {
+                          id: user.uid,
+                          data: user,
+                        },
+                      ]);
+                      // データを取得
+                      loadTakingClass({
+                        setTakingClass,
+                        takingClass: user.takingClass,
+                      });
+                    }
+                  }
+                }
+              }
+            }}
+          >
+            読み込み
+          </Button>
+        </div>
+      </div>
+    </>
+  );
 };
 export default NotAdminComponent;
 ```
@@ -732,8 +686,8 @@ import '../modules/FirebaseApp';
 ページを動的に作成する関係で、SSRができないため、SSRを無効にしています。
 
 ```tsx
-const Layout = dynamic(() => import('../components/Layout'), {
-    ssr: false,
+const Layout = dynamic(() => import("../components/Layout"), {
+  ssr: false,
 });
 ```
 
@@ -742,49 +696,46 @@ const Layout = dynamic(() => import('../components/Layout'), {
 先生側で生徒検索をかける際に不正なデータを入力された場合の処理です。
 
 ```tsx
-import TextField from '@mui/material/TextField';
-import { useState } from 'react';
-import { useRecoilState } from 'recoil';
-import { isNumber } from 'umt/module/Math/isNumber';
-import { studentState } from '../atoms/studentState';
+import TextField from "@mui/material/TextField";
+import { useState } from "react";
+import { useRecoilState } from "recoil";
+import { isNumber } from "umt/module/Math/isNumber";
+import { studentState } from "../atoms/studentState";
 export const SearchStudentComponent = ({
-    children,
+  children,
 }: {
-    children: React.ReactNode;
+  children: React.ReactNode;
 }) => {
-    const [student, setStudent] = useRecoilState(studentState);
-    const [error, setError] = useState('');
-    return (
-        <>
-            <TextField
-                type="text"
-                label="学籍番号検索"
-                className="bg-white border-black border-b"
-                onChange={(e) => {
-                    if (
-                        isNumber(e.target.value) &&
-                        e.target.value.length <= 5
-                    ) {
-                        setStudent({
-                            ...student,
-                            id: e.target.value,
-                        });
-                    }
-                    // データチェック
-                    if (e.target.validity.valid) {
-                        setError('');
-                    } else {
-                        setError(e.target.validationMessage);
-                    }
-                }}
-                // 入力できる文字数を制限
-                inputProps={{ minLength: 5, maxLength: 5 }}
-                value={student.id}
-            />
-            {/* エラー確認 */}
-            {error ? <div>{error}</div> : { children }}
-        </>
-    );
+  const [student, setStudent] = useRecoilState(studentState);
+  const [error, setError] = useState("");
+  return (
+    <>
+      <TextField
+        type="text"
+        label="学籍番号検索"
+        className="bg-white border-black border-b"
+        onChange={(e) => {
+          if (isNumber(e.target.value) && e.target.value.length <= 5) {
+            setStudent({
+              ...student,
+              id: e.target.value,
+            });
+          }
+          // データチェック
+          if (e.target.validity.valid) {
+            setError("");
+          } else {
+            setError(e.target.validationMessage);
+          }
+        }}
+        // 入力できる文字数を制限
+        inputProps={{ minLength: 5, maxLength: 5 }}
+        value={student.id}
+      />
+      {/* エラー確認 */}
+      {error ? <div>{error}</div> : { children }}
+    </>
+  );
 };
 ```
 
@@ -863,8 +814,8 @@ suppressHydrationWarningを使って回避できるらしいですが、結局�
 /* isNumber(文字列 or 数値, 文字列も許可するかどうか)
  * 数値型に変換可能な場合は true を返す
  */
-import { isNumber } from 'umt/module/Math/isNumber';
-console.log(isNumber('123')); // true
-console.log(isNumber('123a')); // false
-console.log(isNumber('123', false)); // false
+import { isNumber } from "umt/module/Math/isNumber";
+console.log(isNumber("123")); // true
+console.log(isNumber("123a")); // false
+console.log(isNumber("123", false)); // false
 ```

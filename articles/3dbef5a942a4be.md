@@ -1,4 +1,5 @@
 ---
+
 title: "useState禁止令、useReducerを使え"
 emoji: "👻"
 type: "tech" # tech: 技術記事 / idea: アイデア
@@ -30,16 +31,13 @@ reducer関数は、第一引数にstate、第二引数に任意のオブジェ�
 
 ```tsx
 interface State {
- name: string;
- email: string;
+  name: string;
+  email: string;
 }
 
 const [state, dispatch] = useReducer(
-  (
-   state: State,
-   newState: Partial<State>,
-  ) => ({ ...state, ...newState }),
-  { name: "", email: "" }
+  (state: State, newState: Partial<State>) => ({ ...state, ...newState }),
+  { name: "", email: "" },
 );
 
 dispatch({ name: "hoge" });
@@ -49,21 +47,18 @@ dispatch({ name: "hoge" });
 
 ```tsx
 interface State {
- name: string;
- email: string;
+  name: string;
+  email: string;
 }
 
 const [state, dispatch] = useReducer(
-  (
-   state: State,
-   newState: Partial<State>,
-  ) => {
-   if (newState.name && newState.name.length > 10) {
-    return { ...state, ...newState };
-   }
-   return { ...state };
+  (state: State, newState: Partial<State>) => {
+    if (newState.name && newState.name.length > 10) {
+      return { ...state, ...newState };
+    }
+    return { ...state };
   },
-  { name: "", email: "" }
+  { name: "", email: "" },
 );
 ```
 
@@ -71,28 +66,28 @@ const [state, dispatch] = useReducer(
 
 ```tsx
 interface State {
- name: string;
- email: string;
+  name: string;
+  email: string;
 }
 
 const [state, dispatch] = useReducer(
   (
-   state: State,
-   action: {
-    type: "UPDATE_NAME" | "UPDATE_EMAIL";
-    payload: string;
-   },
+    state: State,
+    action: {
+      type: "UPDATE_NAME" | "UPDATE_EMAIL";
+      payload: string;
+    },
   ) => {
-   switch (action.type) {
-    case "UPDATE_NAME":
-     return { ...state, name: action.payload };
-    case "UPDATE_EMAIL":
-     return { ...state, email: action.payload };
-    default:
-     return state;
-   }
+    switch (action.type) {
+      case "UPDATE_NAME":
+        return { ...state, name: action.payload };
+      case "UPDATE_EMAIL":
+        return { ...state, email: action.payload };
+      default:
+        return state;
+    }
   },
-  { name: "", email: "" }
+  { name: "", email: "" },
 );
 
 dispatch({ type: "UPDATE_NAME", payload: "hoge" });
@@ -108,27 +103,27 @@ useReducerを使うことで、1つのstateで複数の状態を管理できま�
 
 ```tsx
 interface State {
- name: string;
- email: string;
+  name: string;
+  email: string;
 }
 const initialState: State = { name: "", email: "" };
 export const reducer = (
- state: State,
- action: {
-  type: "UPDATE_NAME" | "UPDATE_EMAIL" | "RESET";
-  payload: string;
- },
+  state: State,
+  action: {
+    type: "UPDATE_NAME" | "UPDATE_EMAIL" | "RESET";
+    payload: string;
+  },
 ) => {
- switch (action.type) {
-  case "UPDATE_NAME":
-   return { ...state, name: action.payload };
-  case "UPDATE_EMAIL":
-   return { ...state, email: action.payload };
-  case "RESET":
-   return initialState;
-  default:
-   return state;
- }
+  switch (action.type) {
+    case "UPDATE_NAME":
+      return { ...state, name: action.payload };
+    case "UPDATE_EMAIL":
+      return { ...state, email: action.payload };
+    case "RESET":
+      return initialState;
+    default:
+      return state;
+  }
 };
 
 const [state, dispatch] = useReducer(reducer, initialState);

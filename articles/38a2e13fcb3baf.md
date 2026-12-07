@@ -1,4 +1,5 @@
 ---
+
 title: "実際iPhone Type-C化は利点あったのか"
 emoji: "🍎"
 type: "idea" # tech: 技術記事 / idea: アイデア

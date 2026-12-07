@@ -1,4 +1,5 @@
 ---
+
 title: "RFC 5321/5322に沿ったEmail正規表現を書く"
 emoji: "⛳"
 type: "tech" # tech: 技術記事 / idea: アイデア
@@ -465,13 +466,15 @@ describe("email validation", () => {
       const local32dot31 = `${"a".repeat(32)}.${"a".repeat(31)}`;
       expect(local32dot31.length).toBe(64);
       expect(
-        validateEmail(`${local32dot31}@example.com`, { level: "rfc5321" }).valid,
+        validateEmail(`${local32dot31}@example.com`, { level: "rfc5321" })
+          .valid,
       ).toBeTruthy();
 
       const local33dot31 = `${"a".repeat(33)}.${"a".repeat(31)}`;
       expect(local33dot31.length).toBe(65);
       expect(
-        validateEmail(`${local33dot31}@example.com`, { level: "rfc5321" }).valid,
+        validateEmail(`${local33dot31}@example.com`, { level: "rfc5321" })
+          .valid,
       ).toBeFalsy();
     });
 
@@ -646,7 +649,8 @@ describe("email validation", () => {
         validateEmail('"user@domain"@example.com', { level: "rfc5321" }).valid,
       ).toBeTruthy();
       expect(
-        validateEmail('"user with space"@example.com', { level: "rfc5321" }).valid,
+        validateEmail('"user with space"@example.com', { level: "rfc5321" })
+          .valid,
       ).toBeTruthy();
     });
 
@@ -1110,12 +1114,12 @@ describe("email validation", () => {
 
 実装した2つの正規表現の主な違いをまとめます：
 
-| 項目 | RFC 5321 | RFC 5322 |
-|------|----------|----------|
-| **local-partの形式** | `dot-atom` + `quoted-string` | `dot-atom` + `quoted-string` + 混在形式 |
-| **domainの制約** | DNS準拠（英数字とハイフンのみ） | 構文上は柔軟（実際にはDNS制約推奨） |
-| **コメント** | 許可しない | `@` の前後、ドットの前後に配置可能 |
-| **最大長** | 256文字 | 998文字(推奨) |
+| 項目                 | RFC 5321                        | RFC 5322                                |
+| -------------------- | ------------------------------- | --------------------------------------- |
+| **local-partの形式** | `dot-atom` + `quoted-string`    | `dot-atom` + `quoted-string` + 混在形式 |
+| **domainの制約**     | DNS準拠（英数字とハイフンのみ） | 構文上は柔軟（実際にはDNS制約推奨）     |
+| **コメント**         | 許可しない                      | `@` の前後、ドットの前後に配置可能      |
+| **最大長**           | 256文字                         | 998文字(推奨)                           |
 
 ## 8. まとめ
 

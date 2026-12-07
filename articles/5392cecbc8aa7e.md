@@ -1,11 +1,11 @@
 ---
+
 title: "なぜ数字を3桁で区切るのか"
 emoji: "🎉"
 type: "tech" # tech: 技術記事 / idea: アイデア
 topics: ["メモ"]
 published: false
 ---
-
 
 ## 3桁区切りは日本人には合わない
 

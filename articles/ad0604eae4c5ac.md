@@ -1,4 +1,5 @@
 ---
+
 title: "Copilotの裏側"
 emoji: "🤖"
 type: "tech" # tech: 技術記事 / idea: アイデア
@@ -47,7 +48,7 @@ ChatGPTなどにも言えることですが、具体例を挙げると精度を�
 例えば以下のようなコードがあったとします。
 
 ```ts
-const isNumber = (value: unknown): value is number => typeof value === 'number';
+const isNumber = (value: unknown): value is number => typeof value === "number";
 ```
 
 雑なコメントで指示を出すと、以下のようなコードが生成されます。
