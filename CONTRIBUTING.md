@@ -39,9 +39,7 @@ relative path.
 
 ## Checks
 
-When a pull request is opened or updated,
-`.github/workflows/run-textlint.yml` runs textlint on `articles/` and comments
-the problems it finds on the pull request. Run it locally with:
+Run textlint on `articles/` before opening a pull request:
 
 ```sh
 bun run textlint ./articles
