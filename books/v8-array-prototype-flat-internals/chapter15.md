@@ -1,4 +1,5 @@
 ---
+
 title: "実装の進化"
 free: true
 ---
@@ -13,13 +14,13 @@ flowchart LR
     Y2023 --> Y2026["2026<br/>二パス TryFastFlat 導入<br/>(20M 要素で最大 4.7 倍)"]
 ```
 
-| 時期 | 主要変更 | 効果 |
-| --- | --- | --- |
-| 2018 | CSA (`ArrayFlattenAssembler`) で初出荷 | flat / flatMap が利用可能になる |
-| 2023 | Torque 移行 + Witness 経路導入 | マイクロベンチで 4 倍 |
-| 2023 (後続) | 反復中の長さ変動に対する fix を段階的に適用 | OOB 読み出しの解消 |
-| 2026 | 二パス高速路 + ElementsKind 一致確定 | 20M 要素で 3 倍〜16 倍 |
-| 2026 (後続) | HOLEY_DOUBLE + undefined クラッシュ修正 | ClusterFuzz 三件の解消 |
+| 時期        | 主要変更                                    | 効果                            |
+| ----------- | ------------------------------------------- | ------------------------------- |
+| 2018        | CSA (`ArrayFlattenAssembler`) で初出荷      | flat / flatMap が利用可能になる |
+| 2023        | Torque 移行 + Witness 経路導入              | マイクロベンチで 4 倍           |
+| 2023 (後続) | 反復中の長さ変動に対する fix を段階的に適用 | OOB 読み出しの解消              |
+| 2026        | 二パス高速路 + ElementsKind 一致確定        | 20M 要素で 3 倍〜16 倍          |
+| 2026 (後続) | HOLEY_DOUBLE + undefined クラッシュ修正     | ClusterFuzz 三件の解消          |
 
 ## CSA から Torque への移行
 
@@ -27,11 +28,11 @@ flowchart LR
 
 最初の Torque 実装には、反復中に source 配列の長さが変わるケースで境界外読み出しを起こすバグがありました。
 
-| シナリオ | 原因 |
-| --- | --- |
-| getter で配列を縮める | `fastSource.length` をループ条件にしていたため OOB |
-| mapper の副作用で配列を伸ばす | 長さ更新が捕捉されず OOB |
-| depth 引数評価中に長さが変わる | DCHECK の不変条件が破れる |
+| シナリオ                       | 原因                                               |
+| ------------------------------ | -------------------------------------------------- |
+| getter で配列を縮める          | `fastSource.length` をループ条件にしていたため OOB |
+| mapper の副作用で配列を伸ばす  | 長さ更新が捕捉されず OOB                           |
+| depth 引数評価中に長さが変わる | DCHECK の不変条件が破れる                          |
 
 fix は段階的に行われ、最終形では `fastSource.length` を直接ループ条件にせず、`fastOW.Get().length` の都度比較に変わりました。`Recheck` がレシーバの map と protector の状態しか見ない設計と組み合わさって、現在の bailout 構造が固まっています。
 
@@ -41,21 +42,21 @@ fix は段階的に行われ、最終形では `fastSource.length` を直接ル�
 
 設計上の前提は次の五つで、これが揃ったときに fast path が成立します。
 
-| 前提 | 役割 |
-| --- | --- |
-| スタックベースの反復走査 | 任意深さに対応 |
-| `NoElementsProtector` 有効 | prototype chain の getter 不在を保証 |
-| `ArraySpeciesProtector` 有効 | 結果配列の constructor 探索を省略 |
-| 要素が proxy / accessor / 独自要素を含まない | 副作用なしで読める |
-| ネストした配列も `FastJSArray` | 再帰下降を fast に保つ |
+| 前提                                         | 役割                                 |
+| -------------------------------------------- | ------------------------------------ |
+| スタックベースの反復走査                     | 任意深さに対応                       |
+| `NoElementsProtector` 有効                   | prototype chain の getter 不在を保証 |
+| `ArraySpeciesProtector` 有効                 | 結果配列の constructor 探索を省略    |
+| 要素が proxy / accessor / 独自要素を含まない | 副作用なしで読める                   |
+| ネストした配列も `FastJSArray`               | 再帰下降を fast に保つ               |
 
 20M 要素規模のベンチマークでは次の数字が出ています。
 
-| ElementsKind | 旧実装 (Torque + slow path) | 新実装 (TryFastFlat) | 改善倍率 |
-| --- | --- | --- | --- |
-| SMI | 181.06 ms | 39.32 ms | 4.6 倍 |
-| DOUBLE | 224.80 ms | 48.21 ms | 4.7 倍 |
-| OBJECT (文字列) | 190.80 ms | 79.56 ms | 2.4 倍 |
+| ElementsKind    | 旧実装 (Torque + slow path) | 新実装 (TryFastFlat) | 改善倍率 |
+| --------------- | --------------------------- | -------------------- | -------- |
+| SMI             | 181.06 ms                   | 39.32 ms             | 4.6 倍   |
+| DOUBLE          | 224.80 ms                   | 48.21 ms             | 4.7 倍   |
+| OBJECT (文字列) | 190.80 ms                   | 79.56 ms             | 2.4 倍   |
 
 ## HOLEY_DOUBLE + undefined クラッシュ修正
 

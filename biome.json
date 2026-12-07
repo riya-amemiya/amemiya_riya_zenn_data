@@ -56,7 +56,7 @@
         "noSwitchDeclarations": "error"
       },
       "nursery": {},
-      "recommended": true,
+      "preset": "recommended",
       "style": {
         "noImplicitBoolean": "warn",
         "noNegationElse": "error",

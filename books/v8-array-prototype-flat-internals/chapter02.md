@@ -1,4 +1,5 @@
 ---
+
 title: "ECMAScript 仕様アルゴリズム"
 free: true
 ---
@@ -7,15 +8,15 @@ free: true
 
 ## 本体 7 ステップ
 
-| ステップ | 内容 |
-| --- | --- |
-| 1 | `O = ToObject(this value)` |
-| 2 | `sourceLen = ToLength(Get(O, "length"))` |
-| 3 | `depthNum = 1` (既定値) |
-| 4 | `depth` が undefined でなければ `depthNum = ToInteger(depth)` |
-| 5 | `A = ArraySpeciesCreate(O, 0)` |
-| 6 | `FlattenIntoArray(A, O, sourceLen, 0, depthNum)` |
-| 7 | A を返す |
+| ステップ | 内容                                                          |
+| -------- | ------------------------------------------------------------- |
+| 1        | `O = ToObject(this value)`                                    |
+| 2        | `sourceLen = ToLength(Get(O, "length"))`                      |
+| 3        | `depthNum = 1` (既定値)                                       |
+| 4        | `depth` が undefined でなければ `depthNum = ToInteger(depth)` |
+| 5        | `A = ArraySpeciesCreate(O, 0)`                                |
+| 6        | `FlattenIntoArray(A, O, sourceLen, 0, depthNum)`              |
+| 7        | A を返す                                                      |
 
 ## FlattenIntoArray の擬似コード
 
@@ -46,12 +47,12 @@ FlattenIntoArray(target, source, sourceLen, start, depth [, mapper, thisArg]):
 
 ## 仕様が持つ四つの本質的性質
 
-| 性質 | 帰結 |
-| --- | --- |
-| `HasProperty` 経由でアクセス | 穴がスキップされ `[1, , 3].flat()` が `[1, 3]` を返す |
-| 配列判定が `IsArray` | `@@isConcatSpreadable` ではなく Array exotic または Array を包む Proxy のみ平坦化対象 |
-| 結果生成が `ArraySpeciesCreate` | `Symbol.species` をサポート |
-| `targetIndex >= 2^53-1` で `TypeError` | `Number.MAX_SAFE_INTEGER` を超える書き込みをブロック |
+| 性質                                   | 帰結                                                                                  |
+| -------------------------------------- | ------------------------------------------------------------------------------------- |
+| `HasProperty` 経由でアクセス           | 穴がスキップされ `[1, , 3].flat()` が `[1, 3]` を返す                                 |
+| 配列判定が `IsArray`                   | `@@isConcatSpreadable` ではなく Array exotic または Array を包む Proxy のみ平坦化対象 |
+| 結果生成が `ArraySpeciesCreate`        | `Symbol.species` をサポート                                                           |
+| `targetIndex >= 2^53-1` で `TypeError` | `Number.MAX_SAFE_INTEGER` を超える書き込みをブロック                                  |
 
 `TypeError` の文面は `src/common/message-template.h` で `FlattenPastSafeLength` として定義されていて、「Flattening % elements on an array-like of length % is disallowed, as the total surpasses 2**53-1」が出ます。Torque 側からは `kFlattenPastSafeLength` という名前で参照され、fast 側と slow 側の両方から送出されます。
 
@@ -59,11 +60,11 @@ FlattenIntoArray(target, source, sourceLen, start, depth [, mapper, thisArg]):
 
 `ArrayIsArray_Inline` マクロが対応します。
 
-| 要素の型 | 結果 |
-| --- | --- |
-| `JSArray` | `True` を直接返す |
+| 要素の型  | 結果                                                               |
+| --------- | ------------------------------------------------------------------ |
+| `JSArray` | `True` を直接返す                                                  |
 | `JSProxy` | `runtime::ArrayIsArray` で C++ ランタイムに降りて Proxy 内部を辿る |
-| その他 | `False` |
+| その他    | `False`                                                            |
 
 Proxy が JSArray をラップするケースで `Array.isArray` が true を返す、という仕様の振る舞いをそのまま吸収する仕掛けになっています。
 
@@ -71,10 +72,10 @@ Proxy が JSArray をラップするケースで `Array.isArray` が true を返
 
 仕様には明示されていない実装上の工夫として、`depth` を `Cast<PositiveSmi>` で受け取る試みがあります。
 
-| `depthNum` の値 | 採用される `depthSmi` |
-| --- | --- |
-| `PositiveSmi` で表せる範囲 | そのまま `depthSmi` |
-| `depthNum <= 0` | 0 |
-| それ以外 (`Infinity` を含む) | `kSmiMax` |
+| `depthNum` の値              | 採用される `depthSmi` |
+| ---------------------------- | --------------------- |
+| `PositiveSmi` で表せる範囲   | そのまま `depthSmi`   |
+| `depthNum <= 0`              | 0                     |
+| それ以外 (`Infinity` を含む) | `kSmiMax`             |
 
 `Infinity` は `ToInteger` 後も `Number(Infinity)` のままなので `PositiveSmi` キャストが必ず失敗し `kSmiMax` に丸められます。ソース側のコメントが述べる通り、`kSmiMax` に到達する前にスタックオーバーフローで止まるため、観測可能な差は発生しません。

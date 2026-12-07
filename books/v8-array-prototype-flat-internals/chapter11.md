@@ -1,4 +1,5 @@
 ---
+
 title: "flatMap との関係とコンパイル時特殊化"
 free: true
 ---
@@ -7,14 +8,14 @@ free: true
 
 ## flat と flatMap の対比
 
-| 項目 | flat | flatMap |
-| --- | --- | --- |
-| JS エントリ | `ArrayPrototypeFlat` | `ArrayPrototypeFlatMap` |
-| 内部呼び出し | `FlattenIntoArrayWithoutMapFn` | `FlattenIntoArrayWithMapFn` |
-| depth | 引数で受ける (既定 1、Infinity 可) | 1 固定 |
-| mapper | なし | 必須 |
-| 専用 fast path (`TryFastFlat`) | あり | なし (dispatcher の `FlattenIntoArrayFast` に直接入る) |
-| 任意深さ対応 | 明示スタックで反復化 | 再帰不要 |
+| 項目                           | flat                               | flatMap                                                |
+| ------------------------------ | ---------------------------------- | ------------------------------------------------------ |
+| JS エントリ                    | `ArrayPrototypeFlat`               | `ArrayPrototypeFlatMap`                                |
+| 内部呼び出し                   | `FlattenIntoArrayWithoutMapFn`     | `FlattenIntoArrayWithMapFn`                            |
+| depth                          | 引数で受ける (既定 1、Infinity 可) | 1 固定                                                 |
+| mapper                         | なし                               | 必須                                                   |
+| 専用 fast path (`TryFastFlat`) | あり                               | なし (dispatcher の `FlattenIntoArrayFast` に直接入る) |
+| 任意深さ対応                   | 明示スタックで反復化               | 再帰不要                                               |
 
 ## hasMapper による生成コード分岐
 
@@ -28,10 +29,10 @@ if constexpr (hasMapper) {
 
 `if constexpr` は Torque のコンパイル時条件分岐で、false の場合は当該ブロックが生成コードからまるごと消えます。
 
-| 呼び出し側 | dispatcher への引数 | 機械語に残るもの |
-| --- | --- | --- |
-| `FlattenIntoArrayWithoutMapFn` | `(..., false, Undefined, Undefined)` | mapper 関連のコード一切なし |
-| `FlattenIntoArrayWithMapFn` | `(..., true, mapfn, t)` | `Call` 命令と mapfn / thisArgs を保持するレジスタ |
+| 呼び出し側                     | dispatcher への引数                  | 機械語に残るもの                                  |
+| ------------------------------ | ------------------------------------ | ------------------------------------------------- |
+| `FlattenIntoArrayWithoutMapFn` | `(..., false, Undefined, Undefined)` | mapper 関連のコード一切なし                       |
+| `FlattenIntoArrayWithMapFn`    | `(..., true, mapfn, t)`              | `Call` 命令と mapfn / thisArgs を保持するレジスタ |
 
 二つの builtin はそれぞれ独立した機械語コードを持つため、flat 経由のコードに mapper のオーバーヘッドが一切載らない構造になっています。
 
