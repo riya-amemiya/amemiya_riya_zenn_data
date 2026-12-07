@@ -1,4 +1,5 @@
 ---
+
 title: "TryFastFlat の第二パス"
 free: true
 ---
@@ -7,10 +8,10 @@ free: true
 
 ## 経路の振り分け
 
-| target ElementsKind | 確保するバッキング | 値の書き込み |
-| --- | --- | --- |
-| `PACKED_DOUBLE_ELEMENTS` | `FixedDoubleArray` | `Convert<float64_or_undefined_or_hole>` で float64 直書き |
-| `PACKED_ELEMENTS` / `PACKED_SMI_ELEMENTS` | `FixedArray` (または `kEmptyFixedArray`) | tagged をそのまま `objects[]` に書き込み |
+| target ElementsKind                       | 確保するバッキング                       | 値の書き込み                                              |
+| ----------------------------------------- | ---------------------------------------- | --------------------------------------------------------- |
+| `PACKED_DOUBLE_ELEMENTS`                  | `FixedDoubleArray`                       | `Convert<float64_or_undefined_or_hole>` で float64 直書き |
+| `PACKED_ELEMENTS` / `PACKED_SMI_ELEMENTS` | `FixedArray` (または `kEmptyFixedArray`) | tagged をそのまま `objects[]` に書き込み                  |
 
 ## PACKED_DOUBLE 経路
 
@@ -23,13 +24,13 @@ doubleElements.values[targetIndex] =
 
 tagged 経由でなく `FixedDoubleArray` 直書きを選ぶことで、複数のコストが消えます。
 
-| 観点 | tagged 経由で構築 | `FixedDoubleArray` 直書き |
-| --- | --- | --- |
-| HeapNumber アロケーション | 値 n 個あたり最悪 16n バイト | 0 |
-| 配列本体のサイズ | tagged ポインタ配列で 8n バイト | 8n バイトの生 double |
-| 合計メモリ | 最悪 24n バイト + write barrier | 8n バイト |
-| 後処理 | 全要素 unbox する追加パスが必要 | 不要 |
-| ハードウェア親和性 | tagged ポインタ書き込み | 連続 8 バイト書き込み |
+| 観点                      | tagged 経由で構築               | `FixedDoubleArray` 直書き |
+| ------------------------- | ------------------------------- | ------------------------- |
+| HeapNumber アロケーション | 値 n 個あたり最悪 16n バイト    | 0                         |
+| 配列本体のサイズ          | tagged ポインタ配列で 8n バイト | 8n バイトの生 double      |
+| 合計メモリ                | 最悪 24n バイト + write barrier | 8n バイト                 |
+| 後処理                    | 全要素 unbox する追加パスが必要 | 不要                      |
+| ハードウェア親和性        | tagged ポインタ書き込み         | 連続 8 バイト書き込み     |
 
 ## PACKED_ELEMENTS / PACKED_SMI_ELEMENTS 経路
 

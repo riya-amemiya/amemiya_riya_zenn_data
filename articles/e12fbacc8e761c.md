@@ -1,4 +1,5 @@
 ---
+
 title: "Chromium(V8)のArray.prototype.flatをバルクコピーでさらに約5倍高速化した"
 emoji: "🪄"
 type: "tech"
@@ -33,28 +34,28 @@ https://chromium-review.googlesource.com/c/v8/v8/+/7632521
 
 何度も出てくる言葉を、先にまとめておきます。
 
-| 用語 | ざっくり言うと |
-| --- | --- |
-| backing store | 配列の中身を実際に並べているメモリ領域 |
-| Smi | スロットに直接埋め込める小さな整数。ポインタではなく値そのもの |
-| ElementsKind | 配列の中身がどんな型かを表すV8内部のラベル |
-| PACKED / HOLEY | 配列に隙間（hole）がない状態とある状態 |
-| hole | 要素が存在しないインデックス。`[1, , 3]` の真ん中など |
-| write barrier | ポインタを書いたことをGCに知らせる仕組み |
-| memcpy | メモリのブロックをまるごと複製する低レベルな操作 |
-| fast path / slow path | 速いが条件付きの経路と、どんな入力でも正しく処理できる経路 |
-| bailout | fast pathの前提が崩れたとき、slow pathへ退避すること |
-| Torque | V8の組み込み関数を書くための専用言語 |
+| 用語                  | ざっくり言うと                                                 |
+| --------------------- | -------------------------------------------------------------- |
+| backing store         | 配列の中身を実際に並べているメモリ領域                         |
+| Smi                   | スロットに直接埋め込める小さな整数。ポインタではなく値そのもの |
+| ElementsKind          | 配列の中身がどんな型かを表すV8内部のラベル                     |
+| PACKED / HOLEY        | 配列に隙間（hole）がない状態とある状態                         |
+| hole                  | 要素が存在しないインデックス。`[1, , 3]` の真ん中など          |
+| write barrier         | ポインタを書いたことをGCに知らせる仕組み                       |
+| memcpy                | メモリのブロックをまるごと複製する低レベルな操作               |
+| fast path / slow path | 速いが条件付きの経路と、どんな入力でも正しく処理できる経路     |
+| bailout               | fast pathの前提が崩れたとき、slow pathへ退避すること           |
+| Torque                | V8の組み込み関数を書くための専用言語                           |
 
 ## TL;DR
 
 今回入れた変更は次の3つです。
 
-| 変更 | 何をしたか | 効果 |
-| --- | --- | --- |
-| バルクコピー | 数値だけのサブ配列を `memcpy` で一括コピー | 要素ごとの処理がまるごと消える |
-| memset省略 | `FixedDoubleArray` のhole埋め初期化をやめる | 無駄な書き込みが消える |
-| Recheckの巻き上げ | 安全確認を要素ごとから配列ごとへ減らす | チェック回数が減る |
+| 変更              | 何をしたか                                  | 効果                           |
+| ----------------- | ------------------------------------------- | ------------------------------ |
+| バルクコピー      | 数値だけのサブ配列を `memcpy` で一括コピー  | 要素ごとの処理がまるごと消える |
+| memset省略        | `FixedDoubleArray` のhole埋め初期化をやめる | 無駄な書き込みが消える         |
+| Recheckの巻き上げ | 安全確認を要素ごとから配列ごとへ減らす      | チェック回数が減る             |
 
 ## 前回のおさらい
 
@@ -200,11 +201,11 @@ flowchart LR
 
 ### どの型なら安全か
 
-| ElementsKind | 中身 | ポインタを含む？ | 一括コピー |
-| --- | --- | --- | --- |
-| `PACKED_SMI_ELEMENTS` | 小さな整数（Smi） | 含まない（値そのもの） | できる |
-| `PACKED_DOUBLE_ELEMENTS` | 生の浮動小数点数 | 含まない | できる |
-| `PACKED_ELEMENTS` | 文字列やオブジェクト | 含む（ポインタの配列） | 単純にはできない |
+| ElementsKind             | 中身                 | ポインタを含む？       | 一括コピー       |
+| ------------------------ | -------------------- | ---------------------- | ---------------- |
+| `PACKED_SMI_ELEMENTS`    | 小さな整数（Smi）    | 含まない（値そのもの） | できる           |
+| `PACKED_DOUBLE_ELEMENTS` | 生の浮動小数点数     | 含まない               | できる           |
+| `PACKED_ELEMENTS`        | 文字列やオブジェクト | 含む（ポインタの配列） | 単純にはできない |
 
 Smiはスロットに値そのものが入っていて、ポインタではありません。
 `FixedDoubleArray` も生の `float64` が並ぶだけで、ポインタを含みません。
@@ -227,23 +228,23 @@ Smiはスロットに値そのものが入っていて、ポインタではあ�
 
 そこで、初期化しない `AllocateFixedArray` で同じサイズのバッファだけ確保し、`FixedDoubleArray` として扱うようにしました[^reversed]。
 
-| | 前回 | 今回 |
-| --- | --- | --- |
-| 確保 | `AllocateFixedDoubleArrayWithHoles` | `AllocateFixedArray` |
-| hole埋め | 全スロットを初期化 | しない |
-| 正しさ | 常に安全 | 全スロットを必ず書くので安全 |
+|          | 前回                                | 今回                         |
+| -------- | ----------------------------------- | ---------------------------- |
+| 確保     | `AllocateFixedDoubleArrayWithHoles` | `AllocateFixedArray`         |
+| hole埋め | 全スロットを初期化                  | しない                       |
+| 正しさ   | 常に安全                            | 全スロットを必ず書くので安全 |
 
 ## 最初の状態からどこまで処理が減ったのか
 
 同じ `[[1, 2, 3], [4, 5, 6]].flat()` を、最適化前のV8、前回の2パス方式、今回のバルクコピーで比べます。
 
-| 観点 | ① 最適化前のV8 | ② 2パス方式（前回） | ③ バルクコピー（今回） |
-| --- | --- | --- | --- |
-| 結果配列の確保 | 足りなくなるたびに作り直し | 長さを数えて1回だけ | 1回だけ（doubleはhole埋めも省略） |
-| サブ配列の処理 | 再帰で降りて1個ずつ追加 | 1個ずつ直接書き込み | 数値配列は `memcpy` で一括 |
-| ElementsKindの再変換 | 起こり得る | なし | なし |
-| 要素ごとのチェック | あり | あり | 数値配列では消える |
-| 速度の目安 | 1x | 約5x | 約20x |
+| 観点                 | ① 最適化前のV8             | ② 2パス方式（前回） | ③ バルクコピー（今回）            |
+| -------------------- | -------------------------- | ------------------- | --------------------------------- |
+| 結果配列の確保       | 足りなくなるたびに作り直し | 長さを数えて1回だけ | 1回だけ（doubleはhole埋めも省略） |
+| サブ配列の処理       | 再帰で降りて1個ずつ追加    | 1個ずつ直接書き込み | 数値配列は `memcpy` で一括        |
+| ElementsKindの再変換 | 起こり得る                 | なし                | なし                              |
+| 要素ごとのチェック   | あり                       | あり                | 数値配列では消える                |
+| 速度の目安           | 1x                         | 約5x                | 約20x                             |
 
 3つの流れを並べると次のようになります。
 
@@ -317,12 +318,12 @@ flowchart TD
 
 効果はサブ配列の形で決まります。
 
-| サブ配列の形 | バルクコピー | 理由 |
-| --- | --- | --- |
-| 数値だけ（`[[1, 2], [3, 4]]`） | 効く | ポインタが無く丸ごと運べる |
-| オブジェクト（`[[obj], [obj]]`） | 効かない | write barrierが要るので個別コピー |
-| holeを含む（`[[1, , 3]]`） | 効きにくい | holeを飛ばすため個別に走査する |
-| Proxyを含む | 効かない | そもそもfast pathに入れずslow pathへ |
+| サブ配列の形                     | バルクコピー | 理由                                 |
+| -------------------------------- | ------------ | ------------------------------------ |
+| 数値だけ（`[[1, 2], [3, 4]]`）   | 効く         | ポインタが無く丸ごと運べる           |
+| オブジェクト（`[[obj], [obj]]`） | 効かない     | write barrierが要るので個別コピー    |
+| holeを含む（`[[1, , 3]]`）       | 効きにくい   | holeを飛ばすため個別に走査する       |
+| Proxyを含む                      | 効かない     | そもそもfast pathに入れずslow pathへ |
 
 数値だけのサブ配列が一番おいしいケースで、しかもサブ配列が大きいほど得をします。
 
@@ -397,14 +398,14 @@ Olivierさんは「その限定も要らない。数値だけのPacked配列は�
 d8（arm64）で、最適化前のV8（14.6.206）と最適化後（main）を比べました。
 以下の数値は合計100万要素（1000要素のサブ配列が1000個）の配列を `flat(2)` で平坦化し、ウォームアップ後に8回の計測での最小値です。
 
-| サブ配列の型 | 最適化前 | 最適化後 | 速度比 |
-| --- | --- | --- | --- |
-| `PACKED_SMI_ELEMENTS` | 6.09 ms | 0.26 ms | 約24x |
-| `PACKED_DOUBLE_ELEMENTS` | 7.56 ms | 0.53 ms | 約14x |
-| `PACKED_ELEMENTS` | 5.92 ms | 3.87 ms | 約1.5x |
-| `HOLEY_SMI_ELEMENTS` | 5.91 ms | 3.45 ms | 約1.7x |
-| `HOLEY_DOUBLE_ELEMENTS` | 7.49 ms | 4.66 ms | 約1.6x |
-| `HOLEY_ELEMENTS` | 6.12 ms | 3.85 ms | 約1.6x |
+| サブ配列の型             | 最適化前 | 最適化後 | 速度比 |
+| ------------------------ | -------- | -------- | ------ |
+| `PACKED_SMI_ELEMENTS`    | 6.09 ms  | 0.26 ms  | 約24x  |
+| `PACKED_DOUBLE_ELEMENTS` | 7.56 ms  | 0.53 ms  | 約14x  |
+| `PACKED_ELEMENTS`        | 5.92 ms  | 3.87 ms  | 約1.5x |
+| `HOLEY_SMI_ELEMENTS`     | 5.91 ms  | 3.45 ms  | 約1.7x |
+| `HOLEY_DOUBLE_ELEMENTS`  | 7.49 ms  | 4.66 ms  | 約1.6x |
+| `HOLEY_ELEMENTS`         | 6.12 ms  | 3.85 ms  | 約1.6x |
 
 大きく伸びたのは、数値だけのPacked配列です。
 `PACKED_SMI_ELEMENTS` で約24倍、`PACKED_DOUBLE_ELEMENTS` で約14倍になりました。
@@ -440,34 +441,58 @@ Packed数値配列だけが飛び抜けるのは、ここにバルクコピー�
 
 function makeSmiNested(n, m) {
   let o = [];
-  for (let i = 0; i < n; i++) { let s = []; for (let j = 0; j < m; j++) s[j] = i*m+j; o[i] = s; }
+  for (let i = 0; i < n; i++) {
+    let s = [];
+    for (let j = 0; j < m; j++) s[j] = i * m + j;
+    o[i] = s;
+  }
   return o;
 }
 function makeDblNested(n, m) {
   let o = [];
-  for (let i = 0; i < n; i++) { let s = []; for (let j = 0; j < m; j++) s[j] = i*m+j+0.5; o[i] = s; }
+  for (let i = 0; i < n; i++) {
+    let s = [];
+    for (let j = 0; j < m; j++) s[j] = i * m + j + 0.5;
+    o[i] = s;
+  }
   return o;
 }
 function makeObjNested(n, m) {
   let o = [];
-  for (let i = 0; i < n; i++) { let s = []; for (let j = 0; j < m; j++) s[j] = "x"+(i*m+j); o[i] = s; }
+  for (let i = 0; i < n; i++) {
+    let s = [];
+    for (let j = 0; j < m; j++) s[j] = "x" + (i * m + j);
+    o[i] = s;
+  }
   return o;
 }
 // new Array(m) starts HOLEY; skipping index 1 keeps a single hole so the kind
 // stays HOLEY_* instead of transitioning back to PACKED_*.
 function makeSmiHoley(n, m) {
   let o = [];
-  for (let i = 0; i < n; i++) { let s = new Array(m); for (let j = 0; j < m; j++) if (j !== 1) s[j] = i*m+j; o[i] = s; }
+  for (let i = 0; i < n; i++) {
+    let s = new Array(m);
+    for (let j = 0; j < m; j++) if (j !== 1) s[j] = i * m + j;
+    o[i] = s;
+  }
   return o;
 }
 function makeDblHoley(n, m) {
   let o = [];
-  for (let i = 0; i < n; i++) { let s = new Array(m); for (let j = 0; j < m; j++) if (j !== 1) s[j] = i*m+j+0.5; o[i] = s; }
+  for (let i = 0; i < n; i++) {
+    let s = new Array(m);
+    for (let j = 0; j < m; j++) if (j !== 1) s[j] = i * m + j + 0.5;
+    o[i] = s;
+  }
   return o;
 }
 function makeObjHoley(n, m) {
   let o = [];
-  for (let i = 0; i < n; i++) { let s = new Array(m); for (let j = 0; j < m; j++) if (j !== 1) s[j] = "x"+(i*m+j); o[i] = s; }
+  for (let i = 0; i < n; i++) {
+    let s = new Array(m);
+    for (let j = 0; j < m; j++) if (j !== 1) s[j] = "x" + (i * m + j);
+    o[i] = s;
+  }
   return o;
 }
 
@@ -485,25 +510,25 @@ function bench(label, o, depth, iters) {
   console.log(label.padEnd(36) + best.toFixed(4).padStart(10) + " ms/op");
 }
 
-let pSmi = makeSmiNested(1000, 1000);   // PACKED_SMI,      1M elements, 1000 sub-arrays of 1000
-let hSmi = makeSmiHoley(1000, 1000);    // HOLEY_SMI
-let pDbl = makeDblNested(1000, 1000);   // PACKED_DOUBLE
-let hDbl = makeDblHoley(1000, 1000);    // HOLEY_DOUBLE
-let pObj = makeObjNested(1000, 1000);   // PACKED_ELEMENTS
-let hObj = makeObjHoley(1000, 1000);    // HOLEY_ELEMENTS
+let pSmi = makeSmiNested(1000, 1000); // PACKED_SMI,      1M elements, 1000 sub-arrays of 1000
+let hSmi = makeSmiHoley(1000, 1000); // HOLEY_SMI
+let pDbl = makeDblNested(1000, 1000); // PACKED_DOUBLE
+let hDbl = makeDblHoley(1000, 1000); // HOLEY_DOUBLE
+let pObj = makeObjNested(1000, 1000); // PACKED_ELEMENTS
+let hObj = makeObjHoley(1000, 1000); // HOLEY_ELEMENTS
 
 bench("PACKED_SMI      flat(2) [improved]", pSmi, 2, 80);
-bench("PACKED_SMI      flat(1) [control]",  pSmi, 1, 80);
+bench("PACKED_SMI      flat(1) [control]", pSmi, 1, 80);
 bench("HOLEY_SMI       flat(2) [improved]", hSmi, 2, 80);
-bench("HOLEY_SMI       flat(1) [control]",  hSmi, 1, 80);
+bench("HOLEY_SMI       flat(1) [control]", hSmi, 1, 80);
 bench("PACKED_DOUBLE   flat(2) [improved]", pDbl, 2, 80);
-bench("PACKED_DOUBLE   flat(1) [control]",  pDbl, 1, 80);
+bench("PACKED_DOUBLE   flat(1) [control]", pDbl, 1, 80);
 bench("HOLEY_DOUBLE    flat(2) [improved]", hDbl, 2, 80);
-bench("HOLEY_DOUBLE    flat(1) [control]",  hDbl, 1, 80);
+bench("HOLEY_DOUBLE    flat(1) [control]", hDbl, 1, 80);
 bench("PACKED_ELEMENTS flat(2) [improved]", pObj, 2, 80);
-bench("PACKED_ELEMENTS flat(1) [control]",  pObj, 1, 80);
+bench("PACKED_ELEMENTS flat(1) [control]", pObj, 1, 80);
 bench("HOLEY_ELEMENTS  flat(2) [improved]", hObj, 2, 80);
-bench("HOLEY_ELEMENTS  flat(1) [control]",  hObj, 1, 80);
+bench("HOLEY_ELEMENTS  flat(1) [control]", hObj, 1, 80);
 ```
 
 :::

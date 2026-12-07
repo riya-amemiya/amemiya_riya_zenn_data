@@ -1,4 +1,5 @@
 ---
+
 title: "全体像"
 free: true
 ---
@@ -25,13 +26,13 @@ flowchart TD
 
 ## 役割の整理
 
-| マクロ / builtin | 役割 |
-| --- | --- |
-| `ArrayPrototypeFlat` | JS エントリ。仕様前段の正規化と fast path 試行の振り分け |
-| `TryFastFlat` | 二パス専用 fast path。レシーバ全体を一括処理 |
-| `FlattenIntoArrayWithoutMapFn` | 仕様忠実な再帰下降。各層で fast→slow 二段構成を再起動 |
-| `FlattenIntoArrayFast` | 仕様準拠経路の中の fast 区間 |
-| `FlattenIntoArraySlow` | `HasProperty` / `GetProperty` を経由する純仕様実装 |
+| マクロ / builtin               | 役割                                                     |
+| ------------------------------ | -------------------------------------------------------- |
+| `ArrayPrototypeFlat`           | JS エントリ。仕様前段の正規化と fast path 試行の振り分け |
+| `TryFastFlat`                  | 二パス専用 fast path。レシーバ全体を一括処理             |
+| `FlattenIntoArrayWithoutMapFn` | 仕様忠実な再帰下降。各層で fast→slow 二段構成を再起動    |
+| `FlattenIntoArrayFast`         | 仕様準拠経路の中の fast 区間                             |
+| `FlattenIntoArraySlow`         | `HasProperty` / `GetProperty` を経由する純仕様実装       |
 
 ## flat と flatMap の共通化
 
