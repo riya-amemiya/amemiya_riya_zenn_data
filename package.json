@@ -16,7 +16,7 @@
   "dependencies": {
     "@mitata/counters": "0.0.8",
     "mitata": "1.0.34",
-    "zenn-cli": "0.5.18"
+    "zenn-cli": "0.5.20"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
