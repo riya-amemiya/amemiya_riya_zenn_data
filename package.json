@@ -19,13 +19,13 @@
     "zenn-cli": "0.5.20"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
+    "@biomejs/biome": "2.6.11",
     "@types/bun": "1.4.5",
     "textlint": "16.1.4",
     "textlint-rule-ja-space-around-code": "3.1.0",
     "textlint-rule-preset-ja-spacing": "3.1.0",
     "textlint-rule-preset-ja-technical-writing": "12.1.0",
     "textlint-rule-spellcheck-tech-word": "5.0.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }
